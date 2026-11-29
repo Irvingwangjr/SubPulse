@@ -1,0 +1,51 @@
+name: iOS CI (Build)
+
+# PR 合并门槛：Claude 自动化流水线依赖这个检查。在分支保护里把 `build` 设为 required。
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | grep -v beta | sort -V | tail -n 1)
+          if [ -z "$LATEST_XCODE" ]; then
+            LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          fi
+          echo "Selecting $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Lint localization & plist files
+        run: |
+          for f in SubPulse/Resources/*.lproj/*.strings; do
+            plutil -lint "$f"
+          done
+          plutil -lint SubPulse/Info.plist
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project SubPulse.xcodeproj \
+            -scheme SubPulse \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath /tmp/subpulse_dd \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -n 200
