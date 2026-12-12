@@ -115,6 +115,7 @@ struct OverviewView: View {
                                     .offset(y: appeared ? 0 : 22)
                                     .opacity(appeared ? 1 : 0)
                                 categoryChartCard
+                                    .id("categoryChartCard")
                                     .scrollCardMotion()
                                     .offset(y: appeared ? 0 : 26)
                                     .opacity(appeared ? 1 : 0)
@@ -133,6 +134,14 @@ struct OverviewView: View {
                 .onScrollDistanceChange { value in
                     scrollDistance = value
                 }
+                #if DEBUG
+                .task {
+                    if ProcessInfo.processInfo.arguments.contains("-SCREENSHOT_SCROLL_CHARTS") {
+                        try? await Task.sleep(for: .milliseconds(550))
+                        scrollProxy.scrollTo("categoryChartCard", anchor: .center)
+                    }
+                }
+                #endif
             }
             .overlay(alignment: .top) {
                 CollapsingTopBar(

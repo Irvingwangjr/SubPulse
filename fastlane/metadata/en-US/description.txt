@@ -20,7 +20,7 @@ Pick from popular presets (ChatGPT Plus, Claude Pro, Spotify, Netflix, iCloud+, 
 Enjoy full category spending charts, multi-currency totals, custom advance reminders, and CSV export completely free for up to 3 subscriptions.
 
 SUBPULSE PRO (OPTIONAL)
-Need to track more than 3 plans? Upgrade to SubPulse Pro (Monthly or Yearly with a 7-day free trial) to unlock unlimited subscriptions and support independent, privacy-first development.
+Need to track more than 3 plans? Upgrade to SubPulse Pro (Monthly, Yearly with a 7-day free trial, or a one-time Lifetime purchase) to unlock unlimited subscriptions and support independent, privacy-first development.
 
 Privacy Policy: https://irvingwangjr.github.io/SubPulse/privacy.html
 Terms of Service: https://irvingwangjr.github.io/SubPulse/terms.html
