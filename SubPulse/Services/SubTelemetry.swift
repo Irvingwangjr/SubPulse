@@ -45,6 +45,11 @@ enum SubTelemetry {
         return generated
     }
 
+    /// Clears the local anonymous install identifier (called on Delete All Local Data).
+    static func resetAnonymousInstallID() {
+        UserDefaults.standard.removeObject(forKey: installIDKey)
+    }
+
     static func planKey(for productID: String) -> String {
         switch productID {
         case AppConfig.ProductID.proMonthly: return "monthly"
@@ -100,6 +105,8 @@ enum SubTelemetry {
     ) -> [String: Any] {
         var props = sanitizeProperties(properties)
         props["$process_person_profile"] = false
+        props["$geoip_disable"] = true
+        props["$ip"] = NSNull()
         props["$lib"] = "subpulse-swift-http"
         props["app"] = AppConfig.Telemetry.appSlug
         props["channel"] = releaseChannel

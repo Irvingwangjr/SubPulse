@@ -466,5 +466,6 @@ struct SettingsView: View {
             }
             try? modelContext.save()
         }
+        SubTelemetry.resetAnonymousInstallID()
     }
 }

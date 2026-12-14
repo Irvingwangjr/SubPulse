@@ -17,7 +17,8 @@ enum Telemetry {
   - `isSuppressedForTesting`: suppresses network calls when `XCTestConfigurationFilePath` is set or QA launch args are present.
   - `forbiddenPropertyKeys`: blocks `"name"`, `"service_name"`, `"title"`, `"amount"`, `"price"`, `"cost"`, `"notes"`, `"ocr_text"`, `"raw_text"`, `"email"`, `"phone"`, `"card"`, `"account"`, etc., plus basic email/currency-free sanitization.
   - `countBucket(_:)`: `"0"`, `"1-3"`, `"4-10"`, `"11-25"`, `"26+"` (matches SubPulse's 3-sub free limit).
-  - `buildPayload(...)`: attaches `$process_person_profile: false`, `$lib: "subpulse-swift-http"`, `app: "subpulse"`, `channel`, `app_version`, `build_number`, `locale`, `os_version`.
+  - `buildPayload(...)`: attaches `$process_person_profile: false`, `$geoip_disable: true`, `$ip: null`, `$lib: "subpulse-swift-http"`, `app: "subpulse"`, `channel`, `app_version`, `build_number`, `locale`, `os_version` (preventing GeoIP coarse-location enrichment and raw IP storage; pair with PostHog Project Settings → Privacy → Discard client IP data).
+  - `resetAnonymousInstallID()`: removes `subpulse.telemetry.anonymousInstallID` when the user invokes **Delete All Local Data**.
   - `track(_:properties:)`: JSON-serializes payload and sends via `URLSession.shared.dataTask` wrapped in `UIApplication.shared.beginBackgroundTask` so `app_backgrounded` and final `screen_dwell` flush reliably.
 - `SubDwellTracker` (`@MainActor final class`):
   - Tracks `sessionStartedAt` via `CACurrentMediaTime()` on `scenePhase` transitions (`.active` / `.background`; ignores transient `.inactive` such as StoreKit sheets so active dwell is not fragmented).

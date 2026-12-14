@@ -231,16 +231,19 @@ struct SubscriptionFormView: View {
                 "source": "manual",
                 "cycle": billingCycle.rawValue,
                 "is_trial": isTrial,
-                "count_bucket": "1-3"
+                "count": 1
             ])
         }
 
         Task {
+            let priorStatus = await NotificationManager.shared.authorizationStatus()
             let granted = await NotificationManager.shared.requestAuthorization()
-            SubTelemetry.track("notification_permission_result", properties: [
-                "source": "subscription_form",
-                "granted": granted
-            ])
+            if priorStatus == .notDetermined {
+                SubTelemetry.track("notification_permission_result", properties: [
+                    "source": "subscription_form",
+                    "granted": granted
+                ])
+            }
             await NotificationManager.shared.scheduleReminder(for: target)
         }
         dismiss()
