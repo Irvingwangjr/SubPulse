@@ -120,9 +120,16 @@ struct SubscriptionFormView: View {
                 if let existingItem {
                     Section {
                         Button(role: .destructive) {
+                            let cycle = existingItem.billingCycle.rawValue
+                            let isTrial = existingItem.isTrial
                             NotificationManager.shared.cancelReminder(for: existingItem.id)
                             modelContext.delete(existingItem)
                             try? modelContext.save()
+                            SubTelemetry.track("subscription_deleted", properties: [
+                                "source": "form",
+                                "cycle": cycle,
+                                "is_trial": isTrial
+                            ])
                             dismiss()
                         } label: {
                             HStack {
@@ -154,6 +161,7 @@ struct SubscriptionFormView: View {
                 }
             }
             .onAppear(perform: populateInitialValues)
+            .trackSubScreenDwell("subscription_form", properties: ["mode": isEditing ? "edit" : "create"])
         }
     }
 
@@ -219,10 +227,20 @@ struct SubscriptionFormView: View {
             )
             modelContext.insert(newItem)
             target = newItem
+            SubTelemetry.track("subscription_added", properties: [
+                "source": "manual",
+                "cycle": billingCycle.rawValue,
+                "is_trial": isTrial,
+                "count_bucket": "1-3"
+            ])
         }
 
         Task {
-            _ = await NotificationManager.shared.requestAuthorization()
+            let granted = await NotificationManager.shared.requestAuthorization()
+            SubTelemetry.track("notification_permission_result", properties: [
+                "source": "subscription_form",
+                "granted": granted
+            ])
             await NotificationManager.shared.scheduleReminder(for: target)
         }
         dismiss()

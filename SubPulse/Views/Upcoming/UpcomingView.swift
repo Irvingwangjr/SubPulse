@@ -230,10 +230,17 @@ struct UpcomingView: View {
     }
 
     private func deleteItem(_ item: SubscriptionItem) {
+        let cycle = item.billingCycle.rawValue
+        let isTrial = item.isTrial
         withAnimation(AppMotion.snappy) {
             NotificationManager.shared.cancelReminder(for: item.id)
             modelContext.delete(item)
             try? modelContext.save()
         }
+        SubTelemetry.track("subscription_deleted", properties: [
+            "source": "upcoming",
+            "cycle": cycle,
+            "is_trial": isTrial
+        ])
     }
 }

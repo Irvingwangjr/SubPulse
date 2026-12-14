@@ -49,6 +49,7 @@ struct SmartImportView: View {
             }
             .navigationTitle(NSLocalizedString("import.nav_title", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
+            .trackSubScreenDwell("smart_import")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(NSLocalizedString("action.cancel", comment: "")) {
@@ -306,6 +307,10 @@ struct SmartImportView: View {
         } else if selectedPresets.count < remainingFreeSlots {
             selectedPresets.insert(preset)
         } else {
+            SubTelemetry.track("quota_limit_hit", properties: [
+                "source": "smart_import_preset",
+                "count_bucket": SubTelemetry.countBucket(existingCount)
+            ])
             dismiss()
             onShowPaywall()
         }
@@ -320,6 +325,11 @@ struct SmartImportView: View {
            let image = UIImage(data: data) {
             let parsed = await ScreenshotOCRParser.recognizeAndParse(image: image)
             candidates = parsed
+            SubTelemetry.track("ocr_scan_completed", properties: [
+                "source": "smart_import",
+                "candidates_bucket": SubTelemetry.countBucket(parsed.count),
+                "found_any": !parsed.isEmpty
+            ])
             if parsed.isEmpty {
                 statusMessage = NSLocalizedString("import.none_found", comment: "")
             } else {
@@ -335,6 +345,10 @@ struct SmartImportView: View {
         }
         let parsed = ScreenshotOCRParser.parseText(text)
         candidates = parsed
+        SubTelemetry.track("clipboard_parse_completed", properties: [
+            "candidates_bucket": SubTelemetry.countBucket(parsed.count),
+            "found_any": !parsed.isEmpty
+        ])
         if parsed.isEmpty {
             statusMessage = NSLocalizedString("import.none_found", comment: "")
         } else {
@@ -363,6 +377,12 @@ struct SmartImportView: View {
             inserted.append(item)
         }
         try? modelContext.save()
+        if !inserted.isEmpty {
+            SubTelemetry.track("subscription_added", properties: [
+                "source": "preset",
+                "count_bucket": SubTelemetry.countBucket(inserted.count)
+            ])
+        }
         Task { await NotificationManager.shared.rescheduleAll(inserted) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
@@ -371,6 +391,10 @@ struct SmartImportView: View {
     private func importOCRCandidates() {
         let chosen = candidates.filter(\.isSelected)
         if !storeManager.isPro && remainingFreeSlots == 0 {
+            SubTelemetry.track("quota_limit_hit", properties: [
+                "source": "smart_import_ocr",
+                "count_bucket": SubTelemetry.countBucket(existingCount)
+            ])
             dismiss()
             onShowPaywall()
             return
@@ -394,6 +418,12 @@ struct SmartImportView: View {
             inserted.append(item)
         }
         try? modelContext.save()
+        if !inserted.isEmpty {
+            SubTelemetry.track("subscription_added", properties: [
+                "source": "ocr_import",
+                "count_bucket": SubTelemetry.countBucket(inserted.count)
+            ])
+        }
         Task { await NotificationManager.shared.rescheduleAll(inserted) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()

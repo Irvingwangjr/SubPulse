@@ -265,7 +265,11 @@ struct SettingsView: View {
 
                 Button {
                     Task {
-                        _ = await NotificationManager.shared.requestAuthorization()
+                        let granted = await NotificationManager.shared.requestAuthorization()
+                        SubTelemetry.track("notification_permission_result", properties: [
+                            "source": "settings",
+                            "granted": granted
+                        ])
                         await NotificationManager.shared.rescheduleAll(items)
                         await refreshNotificationStatus()
                     }
@@ -307,6 +311,11 @@ struct SettingsView: View {
                 } else {
                     Button {
                         exportFileURL = CSVExporter.exportURL(for: items, baseCurrency: baseCurrency)
+                        if exportFileURL != nil {
+                            SubTelemetry.track("csv_exported", properties: [
+                                "count_bucket": SubTelemetry.countBucket(items.count)
+                            ])
+                        }
                     } label: {
                         HStack {
                             Label(NSLocalizedString("settings.prepare_csv", comment: ""), systemImage: "doc.text")

@@ -174,10 +174,15 @@ struct OnboardingView: View {
         .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: currentPage)
         .onAppear {
+            SubTelemetry.track("onboarding_page_viewed", properties: ["page": currentPage])
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
                 orbBreath = true
             }
         }
+        .onChange(of: currentPage) { _, newPage in
+            SubTelemetry.track("onboarding_page_viewed", properties: ["page": newPage])
+        }
+        .trackSubScreenDwell("onboarding")
         .task {
             await runKineticLoop()
         }
@@ -561,7 +566,11 @@ struct OnboardingView: View {
             VStack(spacing: 10) {
                 Button {
                     Task {
-                        _ = await NotificationManager.shared.requestAuthorization()
+                        let granted = await NotificationManager.shared.requestAuthorization()
+                        SubTelemetry.track("notification_permission_result", properties: [
+                            "source": "onboarding",
+                            "granted": granted
+                        ])
                         finishOnboarding()
                     }
                 } label: {
@@ -612,6 +621,11 @@ struct OnboardingView: View {
             let parsed = await ScreenshotOCRParser.recognizeAndParse(image: image)
             ocrCandidates = parsed
             ocrEmptyHint = parsed.isEmpty
+            SubTelemetry.track("ocr_scan_completed", properties: [
+                "source": "onboarding",
+                "candidates_bucket": SubTelemetry.countBucket(parsed.count),
+                "found_any": !parsed.isEmpty
+            ])
             if !parsed.isEmpty {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
@@ -623,6 +637,8 @@ struct OnboardingView: View {
         let today = Date()
         let allowed = remainingFreeSlots
         var inserted: [SubscriptionItem] = []
+        var ocrInsertedCount = 0
+        var presetInsertedCount = 0
 
         // Insert OCR-picked items first
         for candidate in ocrCandidates where candidate.isSelected {
@@ -642,6 +658,7 @@ struct OnboardingView: View {
             )
             modelContext.insert(item)
             inserted.append(item)
+            ocrInsertedCount += 1
         }
 
         // Insert quick-picked presets
@@ -662,6 +679,7 @@ struct OnboardingView: View {
             )
             modelContext.insert(item)
             inserted.append(item)
+            presetInsertedCount += 1
         }
 
         try? modelContext.save()
@@ -669,6 +687,24 @@ struct OnboardingView: View {
             Task {
                 await NotificationManager.shared.rescheduleAll(inserted)
             }
+        }
+        SubTelemetry.track("onboarding_completed", properties: [
+            "imported_bucket": SubTelemetry.countBucket(inserted.count),
+            "used_ocr": ocrInsertedCount > 0,
+            "used_presets": presetInsertedCount > 0,
+            "skipped": inserted.isEmpty
+        ])
+        if ocrInsertedCount > 0 {
+            SubTelemetry.track("subscription_added", properties: [
+                "source": "onboarding_ocr",
+                "count_bucket": SubTelemetry.countBucket(ocrInsertedCount)
+            ])
+        }
+        if presetInsertedCount > 0 {
+            SubTelemetry.track("subscription_added", properties: [
+                "source": "onboarding_preset",
+                "count_bucket": SubTelemetry.countBucket(presetInsertedCount)
+            ])
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onComplete()
