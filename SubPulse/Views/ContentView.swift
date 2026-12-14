@@ -15,6 +15,9 @@ struct ContentView: View {
     @State private var pageProgress: CGFloat = 0
     @State private var showingPaywall = false
     @State private var showingOnboardingReplay = false
+    #if DEBUG
+    @State private var showingDebugSmartImport = false
+    #endif
 
     private var baseCurrency: Currency {
         Currency.from(code: baseCurrencyCode)
@@ -62,6 +65,11 @@ struct ContentView: View {
             }
         }
         .animation(AppMotion.gentle, value: hasCompletedOnboarding)
+        #if DEBUG
+        .task {
+            configureScreenshotHarnessIfNeeded()
+        }
+        #endif
     }
 
     private var mainAppContent: some View {
@@ -149,6 +157,12 @@ struct ContentView: View {
         .task {
             await NotificationManager.shared.rescheduleAll(items)
         }
+        #if DEBUG
+        .sheet(isPresented: $showingDebugSmartImport) {
+            SmartImportView(existingCount: items.count, onShowPaywall: { showingPaywall = true })
+                .environment(storeManager)
+        }
+        #endif
         .onChange(of: items.count) { oldCount, newCount in
             guard hasCompletedOnboarding,
                   newCount > oldCount,
@@ -161,4 +175,124 @@ struct ContentView: View {
             }
         }
     }
+    #if DEBUG
+    @MainActor
+    private func configureScreenshotHarnessIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-SCREENSHOT_MODE") else { return }
+        hasCompletedOnboarding = true
+
+        if let idx = args.firstIndex(of: "-SCREENSHOT_CURRENCY"), args.indices.contains(idx + 1) {
+            baseCurrencyCode = args[idx + 1]
+        }
+
+        for existing in items {
+            modelContext.delete(existing)
+        }
+
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let day: (Int) -> Date = { offset in
+            cal.date(byAdding: .day, value: offset, to: today) ?? today
+        }
+
+        let isJP = baseCurrencyCode == "JPY"
+        let isEU = baseCurrencyCode == "EUR"
+        let isCN = baseCurrencyCode == "CNY"
+
+        let demo: [SubscriptionItem] = [
+            SubscriptionItem(
+                name: "ChatGPT Plus",
+                amount: 20.00,
+                currency: .usd,
+                billingCycle: .monthly,
+                category: .aiTools,
+                nextBillingDate: day(2),
+                reminderDaysBefore: 3,
+                isTrial: true,
+                iconSymbol: "sparkles",
+                colorHex: "#10A37F"
+            ),
+            SubscriptionItem(
+                name: "Claude Pro",
+                amount: 20.00,
+                currency: .usd,
+                billingCycle: .monthly,
+                category: .aiTools,
+                nextBillingDate: day(5),
+                reminderDaysBefore: 3,
+                isTrial: false,
+                iconSymbol: "brain.head.profile",
+                colorHex: "#D97757"
+            ),
+            SubscriptionItem(
+                name: "Spotify Premium",
+                amount: isJP ? 980 : (isEU ? 10.99 : (isCN ? 18 : 11.99)),
+                currency: isJP ? .jpy : (isEU ? .eur : (isCN ? .cny : .usd)),
+                billingCycle: .monthly,
+                category: .music,
+                nextBillingDate: day(8),
+                reminderDaysBefore: 7,
+                isTrial: false,
+                iconSymbol: "music.note",
+                colorHex: "#1DB954"
+            ),
+            SubscriptionItem(
+                name: "Netflix Standard",
+                amount: isJP ? 1590 : (isEU ? 13.99 : 15.49),
+                currency: isJP ? .jpy : (isEU ? .eur : .usd),
+                billingCycle: .monthly,
+                category: .streaming,
+                nextBillingDate: day(11),
+                reminderDaysBefore: 7,
+                isTrial: false,
+                iconSymbol: "play.tv.fill",
+                colorHex: "#E50914"
+            ),
+            SubscriptionItem(
+                name: "iCloud+ 200GB",
+                amount: isJP ? 450 : (isEU ? 2.99 : (isCN ? 21 : 2.99)),
+                currency: isJP ? .jpy : (isEU ? .eur : (isCN ? .cny : .usd)),
+                billingCycle: .monthly,
+                category: .cloud,
+                nextBillingDate: day(16),
+                reminderDaysBefore: 1,
+                isTrial: false,
+                iconSymbol: "icloud.fill",
+                colorHex: "#0A84FF"
+            ),
+            SubscriptionItem(
+                name: "Adobe CC",
+                amount: isEU ? 119.88 : 119.88,
+                currency: isEU ? .eur : .usd,
+                billingCycle: .yearly,
+                category: .productivity,
+                nextBillingDate: day(4),
+                reminderDaysBefore: 7,
+                isTrial: true,
+                iconSymbol: "paintbrush.pointed.fill",
+                colorHex: "#FF2D55"
+            ),
+        ]
+        for item in demo {
+            modelContext.insert(item)
+        }
+        try? modelContext.save()
+
+        if let idx = args.firstIndex(of: "-SCREENSHOT_TAB"), args.indices.contains(idx + 1) {
+            switch args[idx + 1] {
+            case "overview": selectedTab = .overview
+            case "subscriptions": selectedTab = .subscriptions
+            case "upcoming": selectedTab = .upcoming
+            case "settings": selectedTab = .settings
+            case "import":
+                selectedTab = .subscriptions
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    showingDebugSmartImport = true
+                }
+            default: break
+            }
+        }
+    }
+    #endif
 }

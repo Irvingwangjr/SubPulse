@@ -60,6 +60,26 @@ struct SmartImportView: View {
                 guard let newItem else { return }
                 Task { await scanPhoto(newItem) }
             }
+            #if DEBUG
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                guard args.contains("-SCREENSHOT_OCR_DEMO") else { return }
+                mode = 1
+                let curCode = args.firstIndex(of: "-SCREENSHOT_CURRENCY").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? "USD"
+                let isJP = curCode == "JPY"
+                let isEU = curCode == "EUR"
+                let isCN = curCode == "CNY"
+                let cal = Calendar.current
+                let today = cal.startOfDay(for: Date())
+                let day: (Int) -> Date = { cal.date(byAdding: .day, value: $0, to: today) ?? today }
+                candidates = [
+                    ParsedSubscriptionCandidate(name: "ChatGPT Plus", amount: 20.00, currency: .usd, billingCycle: .monthly, category: .aiTools, nextBillingDate: day(2), isTrial: true, iconSymbol: "sparkles", colorHex: "#10A37F"),
+                    ParsedSubscriptionCandidate(name: "Spotify Premium", amount: isJP ? 980 : (isEU ? 10.99 : (isCN ? 18 : 11.99)), currency: isJP ? .jpy : (isEU ? .eur : (isCN ? .cny : .usd)), billingCycle: .monthly, category: .music, nextBillingDate: day(8), isTrial: false, iconSymbol: "music.note", colorHex: "#1DB954"),
+                    ParsedSubscriptionCandidate(name: "Netflix Standard", amount: isJP ? 1590 : (isEU ? 13.99 : 15.49), currency: isJP ? .jpy : (isEU ? .eur : .usd), billingCycle: .monthly, category: .streaming, nextBillingDate: day(11), isTrial: false, iconSymbol: "play.tv.fill", colorHex: "#E50914"),
+                    ParsedSubscriptionCandidate(name: "iCloud+ 200GB", amount: isJP ? 450 : (isEU ? 2.99 : (isCN ? 21 : 2.99)), currency: isJP ? .jpy : (isEU ? .eur : (isCN ? .cny : .usd)), billingCycle: .monthly, category: .cloud, nextBillingDate: day(16), isTrial: false, iconSymbol: "icloud.fill", colorHex: "#0A84FF"),
+                ]
+            }
+            #endif
         }
     }
 

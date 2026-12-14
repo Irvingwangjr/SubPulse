@@ -16,11 +16,17 @@ final class StoreManager {
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
     var isPro: Bool {
-        !purchasedProductIDs.isEmpty
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SCREENSHOT_MODE") { return true }
+        #endif
+        return !purchasedProductIDs.isEmpty
     }
 
     var isLifetimePro: Bool {
-        purchasedProductIDs.contains(AppConfig.ProductID.proLifetime)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SCREENSHOT_MODE") { return true }
+        #endif
+        return purchasedProductIDs.contains(AppConfig.ProductID.proLifetime)
     }
 
     var hasActiveSubscription: Bool {
