@@ -5,7 +5,7 @@
 > **Bundle ID**: `com.irvingwangjr.subpulseapp`
 
 ## 1. Product Positioning
-100% 本地隐私的多币种订阅与免费试用追踪器，面向海外 App Store 市场（无后端、免注册登录、Data Not Collected）。
+本地优先的多币种订阅与免费试用追踪器，面向海外 App Store 市场（无后端账户、订阅数据 100% 本地存储、仅收集匿名无 PII 的产品交互统计）。
 
 ## 2. Core Capabilities
 
@@ -40,8 +40,13 @@
   - 解锁：无限数量订阅与试用追踪、自动获取后续 Pro 新特性。
 - 严格遵循 Apple Guideline 3.1.2：展示清晰续费声明、Restore Purchases 按钮、Terms & Privacy 链接。
 
+### 2.5 Anonymous Telemetry (`SubTelemetry` + `SubDwellTracker`)
+- 零第三方 SDK，通过 PostHog HTTP Capture API（`https://us.i.posthog.com/i/v0/e/`，`app = "subpulse"`）发送严格匿名、非个人档案（`$process_person_profile: false`、`$geoip_disable: true`、`$ip: null`）的产品交互与屏幕停留事件，杜绝 GeoIP 粗略定位与客户端 IP 留存；用户执行「清空本地数据」时同步重置本地匿名安装 ID。
+- 内置敏感字段过滤（禁止任何订阅名、金额、备注、OCR 原文、邮箱/手机号离开设备），自动在 XCTest 与 `-SCREENSHOT_MODE` 下静默关闭。
+- 覆盖生命周期（前后台会话时长）、Tab 切换与屏幕停留、Onboarding 漏斗、新增/删除/OCR 导入/CSV 导出/分享卡，以及额度触发与 StoreKit 2 购买漏斗。
+
 ## 3. Overseas Compliance Baseline
 - `ITSAppUsesNonExemptEncryption = NO`
-- `PrivacyInfo.xcprivacy` 声明 `UserDefaults (CA92.1)` 且 `NSPrivacyTracking = false`
-- 支持 `en`（主语言）与 `zh-Hans` 双语本地化
+- `PrivacyInfo.xcprivacy` 声明 `UserDefaults (CA92.1)`、`NSPrivacyCollectedDataTypeProductInteraction`（Analytics、未关联身份、不用于追踪）且 `NSPrivacyTracking = false`
+- 支持 `en`、`ja`、`de`、`es-MX`、`zh-Hans` 五语本地化
 - 线上合规网页托管于 `https://irvingwangjr.github.io/SubPulse/`，支持邮箱 `kiinkrft@gmail.com`

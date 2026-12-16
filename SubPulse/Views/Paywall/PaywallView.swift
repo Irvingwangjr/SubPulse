@@ -5,6 +5,8 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(StoreManager.self) private var storeManager
 
+    var source: String = "unknown"
+
     @State private var selectedProductID: String = AppConfig.ProductID.proYearly
     @State private var statusBanner: String?
     @State private var crownPulse = false
@@ -55,10 +57,15 @@ struct PaywallView: View {
             }
             .sensoryFeedback(.selection, trigger: selectedProductID)
             .onAppear {
+                SubTelemetry.track("paywall_opened", properties: [
+                    "source": source,
+                    "products_loaded": !storeManager.products.isEmpty
+                ])
                 withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                     crownPulse = true
                 }
             }
+            .trackSubScreenDwell("paywall", properties: ["source": source])
             .task {
                 if storeManager.products.isEmpty {
                     await storeManager.loadProducts()
@@ -182,6 +189,10 @@ struct PaywallView: View {
             withAnimation(AppMotion.bouncy) {
                 selectedProductID = product.id
             }
+            SubTelemetry.track("paywall_plan_selected", properties: [
+                "source": source,
+                "plan": SubTelemetry.planKey(for: product.id)
+            ])
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {

@@ -449,6 +449,10 @@ struct SubscriptionListView: View {
         if canAddMore {
             showingSmartImport = true
         } else {
+            SubTelemetry.track("quota_limit_hit", properties: [
+                "source": "smart_import_button",
+                "count_bucket": SubTelemetry.countBucket(items.count)
+            ])
             onShowPaywall()
         }
     }
@@ -457,6 +461,10 @@ struct SubscriptionListView: View {
         if canAddMore {
             showingAddForm = true
         } else {
+            SubTelemetry.track("quota_limit_hit", properties: [
+                "source": "add_button",
+                "count_bucket": SubTelemetry.countBucket(items.count)
+            ])
             onShowPaywall()
         }
     }
@@ -466,16 +474,28 @@ struct SubscriptionListView: View {
             item.advanceBillingDate()
             renewCelebrationTick += 1
         }
+        SubTelemetry.track("subscription_renewed", properties: [
+            "source": "subscriptions",
+            "cycle": item.billingCycle.rawValue,
+            "is_trial": item.isTrial
+        ])
         Task {
             await NotificationManager.shared.scheduleReminder(for: item)
         }
     }
 
     private func deleteItem(_ item: SubscriptionItem) {
+        let cycle = item.billingCycle.rawValue
+        let isTrial = item.isTrial
         withAnimation(AppMotion.snappy) {
             NotificationManager.shared.cancelReminder(for: item.id)
             modelContext.delete(item)
             try? modelContext.save()
         }
+        SubTelemetry.track("subscription_deleted", properties: [
+            "source": "subscriptions",
+            "cycle": cycle,
+            "is_trial": isTrial
+        ])
     }
 }

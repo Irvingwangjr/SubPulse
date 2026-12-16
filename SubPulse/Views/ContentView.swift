@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .overview
     @State private var pageProgress: CGFloat = 0
     @State private var showingPaywall = false
+    @State private var paywallSource = "unknown"
     @State private var showingOnboardingReplay = false
     #if DEBUG
     @State private var showingDebugSmartImport = false
@@ -72,6 +73,20 @@ struct ContentView: View {
         #endif
     }
 
+    private func openPaywall(source: String) {
+        paywallSource = source
+        showingPaywall = true
+    }
+
+    private func tabScreenName(_ tab: AppTab) -> String {
+        switch tab {
+        case .overview: return "overview"
+        case .subscriptions: return "subscriptions"
+        case .upcoming: return "upcoming"
+        case .settings: return "settings"
+        }
+    }
+
     private var mainAppContent: some View {
         ZStack(alignment: .bottom) {
             AmbientBackgroundView(
@@ -84,7 +99,7 @@ struct ContentView: View {
                 OverviewView(
                     items: items,
                     baseCurrency: baseCurrency,
-                    onShowPaywall: { showingPaywall = true },
+                    onShowPaywall: { openPaywall(source: "overview") },
                     onJumpToSubscriptions: {
                         withAnimation(AppMotion.bouncy) {
                             selectedTab = .subscriptions
@@ -99,7 +114,7 @@ struct ContentView: View {
                 SubscriptionListView(
                     items: items,
                     baseCurrency: baseCurrency,
-                    onShowPaywall: { showingPaywall = true }
+                    onShowPaywall: { openPaywall(source: "subscriptions") }
                 )
                 .trackTabPageProgress(index: AppTab.subscriptions.rawValue, in: "mainTabPager") {
                     pageProgress = $0
@@ -118,7 +133,7 @@ struct ContentView: View {
                 SettingsView(
                     items: items,
                     baseCurrencyCode: $baseCurrencyCode,
-                    onShowPaywall: { showingPaywall = true },
+                    onShowPaywall: { openPaywall(source: "settings") },
                     onReplayOnboarding: { showingOnboardingReplay = true }
                 )
                 .trackTabPageProgress(index: AppTab.settings.rawValue, in: "mainTabPager") {
@@ -130,7 +145,11 @@ struct ContentView: View {
             .coordinateSpace(name: "mainTabPager")
             .ignoresSafeArea(.container, edges: .bottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear {
+                SubDwellTracker.shared.switchRootTab(to: tabScreenName(selectedTab))
+            }
             .onChange(of: selectedTab) { _, newTab in
+                SubDwellTracker.shared.switchRootTab(to: tabScreenName(newTab))
                 withAnimation(AppMotion.bouncy) {
                     pageProgress = CGFloat(newTab.rawValue)
                 }
@@ -141,7 +160,7 @@ struct ContentView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showingPaywall) {
-            PaywallView()
+            PaywallView(source: paywallSource)
                 .environment(storeManager)
         }
         .fullScreenCover(isPresented: $showingOnboardingReplay) {
@@ -159,7 +178,7 @@ struct ContentView: View {
         }
         #if DEBUG
         .sheet(isPresented: $showingDebugSmartImport) {
-            SmartImportView(existingCount: items.count, onShowPaywall: { showingPaywall = true })
+            SmartImportView(existingCount: items.count, onShowPaywall: { openPaywall(source: "smart_import") })
                 .environment(storeManager)
         }
         #endif

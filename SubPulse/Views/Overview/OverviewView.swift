@@ -338,6 +338,9 @@ struct OverviewView: View {
                     HStack(spacing: 8) {
                         if !items.isEmpty {
                             Button {
+                                SubTelemetry.track("share_card_opened", properties: [
+                                    "count_bucket": SubTelemetry.countBucket(items.count)
+                                ])
                                 showingShareCard = true
                             } label: {
                                 Image(systemName: "square.and.arrow.up")

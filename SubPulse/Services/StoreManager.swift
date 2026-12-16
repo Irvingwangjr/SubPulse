@@ -79,6 +79,9 @@ final class StoreManager {
         errorMessage = nil
         defer { isPurchasing = false }
 
+        let plan = SubTelemetry.planKey(for: product.id)
+        SubTelemetry.track("purchase_started", properties: ["plan": plan])
+
         do {
             let result = try await product.purchase()
             switch result {
@@ -86,16 +89,25 @@ final class StoreManager {
                 let transaction = try checkVerified(verification)
                 await transaction.finish()
                 await refreshEntitlements()
+                SubTelemetry.track("purchase_completed", properties: ["plan": plan])
                 return true
             case .userCancelled:
+                SubTelemetry.track("purchase_cancelled", properties: ["plan": plan])
                 return false
             case .pending:
+                SubTelemetry.track("purchase_pending", properties: ["plan": plan])
                 errorMessage = NSLocalizedString("store.pending", comment: "")
                 return false
             @unknown default:
                 return false
             }
         } catch {
+            let nsError = error as NSError
+            SubTelemetry.track("purchase_failed", properties: [
+                "plan": plan,
+                "error_domain": nsError.domain,
+                "error_code": nsError.code
+            ])
             errorMessage = error.localizedDescription
             return false
         }
@@ -109,8 +121,14 @@ final class StoreManager {
         do {
             try await AppStore.sync()
             await refreshEntitlements()
+            SubTelemetry.track("restore_completed", properties: ["restored_pro": isPro])
             return isPro
         } catch {
+            let nsError = error as NSError
+            SubTelemetry.track("restore_failed", properties: [
+                "error_domain": nsError.domain,
+                "error_code": nsError.code
+            ])
             errorMessage = error.localizedDescription
             return false
         }
